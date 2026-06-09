@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background: #e0e0e0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1300px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border: 1px solid #aaa;
+        }
+
+        h1 {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 8px;
+        }
+
+        .employees {
+            margin-bottom: 20px;
+        }
+
+        .employee-row {
+            border: 1px solid #ccc;
+            padding: 12px;
+            margin-bottom: 15px;
+            background: #f9f9f9;
+        }
+
+        .employee-title {
+            font-weight: bold;
+            font-size: 14px;
+            margin-bottom: 10px;
+            background: #ddd;
+            display: inline-block;
+            padding: 3px 10px;
+        }
+
+        .fields {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .field {
+            flex: 1;
+            min-width: 150px;
+        }
+
+        .field label {
+            display: block;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 4px;
+            color: #333;
+        }
+
+        .field input {
+            width: 100%;
+            padding: 6px 8px;
+            border: 1px solid #aaa;
+            background: white;
+            font-size: 13px;
+        }
+
+        .field input:focus {
+            border-color: #666;
+            outline: none;
+        }
+
+        .buttons {
+            margin: 20px 0;
+            display: flex;
+            gap: 15px;
+        }
+
+        button {
+            padding: 8px 20px;
+            background: #ddd;
+            border: 1px solid #999;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        button:hover {
+            background: #bbb;
+        }
+
+        .results {
+            margin-top: 25px;
+            border-top: 2px solid #ccc;
+            padding-top: 15px;
+        }
+
+        .results h2 {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 12px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        th, td {
+            border: 1px solid #aaa;
+            padding: 8px 6px;
+            text-align: center;
+        }
+
+        th {
+            background: #ddd;
+            font-weight: bold;
+        }
+
+        td {
+            background: white;
+        }
+
+        .total-info {
+            margin-top: 15px;
+            padding: 10px;
+            background: #f0f0f0;
+            border: 1px solid #ccc;
+            font-size: 13px;
+        }
+
+        .error {
+            background: #ffcccc;
+            border: 1px solid #ff0000;
+            padding: 8px;
+            margin-bottom: 15px;
+            font-size: 13px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div style="background: #f0f8ff; padding: 15px; margin-bottom: 20px; border-radius: 8px; border: 1px">
+    <h3>  Определение минут от начала занятия</h3>
+    <label>Время начала занятия: </label>
+    <input type="time" id="lessonStart" value="09:00" style="margin-right: 15px;">
+    <label>Текущее время: </label>
+    <input type="time" id="currentTime" value="10:30" style="margin-right: 15px;">
+    <button onclick="calculateMinutesFromStart()">Рассчитать минуты</button>
+    <div id="minutesResult" style="margin-top: 10px; font-weight: bold; color: #006400;"></div>
+</div>
+<div class="container">
+
+    <div class="employees" id="employees-container"></div>
+
+    <div class="buttons">
+        <button id="calculate-btn" onclick="processCalculation()">Рассчитать</button>
+        
+    </div>
+
+    <div id="error-message" class="error"></div>
+
+    <div id="results-block" class="results" style="display: none;">
+        <h2>Результаты расчёта</h2>
+        <table id="result-table">
+            <thead>
+                <tr><th>Фамилия</th><th>Ставка (руб/час)</th><th>Дата начала</th><th>Дата окончания</th><th>Рабочие дни</th><th>Выходные дни</th><th>Гонорар (руб)</th></tr>
+            </thead>
+            <tbody id="result-tbody"></tbody>
+        </table>
+        <div id="summary" class="total-info"></div>
+    </div>
+</div>
+
+<script>
+    const EMPLOYEES_COUNT = 7;
+
+    const DEFAULT_VALUES = [
+        { surname: "Иванов", rate: "250", start: "2025-01-10", end: "2025-01-31" },
+        { surname: "Петров", rate: "300", start: "2025-02-01", end: "2025-02-20" },
+        { surname: "Сидоров", rate: "200", start: "2025-03-05", end: "2025-03-25" },
+        { surname: "Кузнецов", rate: "350", start: "2025-04-01", end: "2025-04-30" },
+        { surname: "Васильев", rate: "280", start: "2025-05-10", end: "2025-06-05" },
+        { surname: "Михайлов", rate: "220", start: "2025-06-15", end: "2025-07-10" },
+        { surname: "Новиков", rate: "400", start: "2025-07-01", end: "2025-07-25" }
+    ];
+
+    function createEmployeeForm(index, defaultData) {
+        const num = index + 1;
+        const div = document.createElement('div');
+        div.className = 'employee-row';
+        div.innerHTML = `
+            <div class="employee-title">Сотрудник ${num}</div>
+            <div class="fields">
+                <div class="field">
+                    <label>Фамилия</label>
+                    <input type="text" class="surname" data-index="${index}" value="${defaultData.surname}">
+                </div>
+                <div class="field">
+                    <label>Оплата за час (руб)</label>
+                    <input type="text" class="rate" data-index="${index}" value="${defaultData.rate}">
+                </div>
+                <div class="field">
+                    <label>Дата начала работы</label>
+                    <input type="date" class="start-date" data-index="${index}" value="${defaultData.start}">
+                </div>
+                <div class="field">
+                    <label>Дата окончания работы</label>
+                    <input type="date" class="end-date" data-index="${index}" value="${defaultData.end}">
+                </div>
+            </div>
+        `;
+        return div;
+    }
+
+    function renderForms() {
+        const container = document.getElementById('employees-container');
+        container.innerHTML = '';
+        for (let i = 0; i < EMPLOYEES_COUNT; i++) {
+            container.appendChild(createEmployeeForm(i, DEFAULT_VALUES[i]));
+        }
+    }
+
+    function getEmployeeData() {
+        const employees = [];
+        for (let i = 0; i < EMPLOYEES_COUNT; i++) {
+            employees.push({
+                index: i,
+                surname: document.querySelector(`.surname[data-index="${i}"]`).value,
+                rate: document.querySelector(`.rate[data-index="${i}"]`).value,
+                startDate: document.querySelector(`.start-date[data-index="${i}"]`).value,
+                endDate: document.querySelector(`.end-date[data-index="${i}"]`).value
+            });
+        }
+        return employees;
+    }
+
+    function countWorkDaysAndWeekends(startDate, endDate) {
+        let workDays = 0;
+        let weekends = 0;
+        const current = new Date(startDate);
+        const end = new Date(endDate);
+        while (current <= end) {
+            const dayOfWeek = current.getDay();
+            if (dayOfWeek === 0 || dayOfWeek === 6) {
+                weekends++;
+            } else {
+                workDays++;
+            }
+            current.setDate(current.getDate() + 1);
+        }
+        return { workDays, weekends };
+    }
+
+    function calculateSalary(ratePerHour, workDays) {
+        return ratePerHour * 8 * workDays;
+    }
+
+    function validateEmployees(employees) {
+        const errors = [];
+        for (let i = 0; i < employees.length; i++) {
+            const emp = employees[i];
+            if (!emp.surname) {
+                errors.push(`Сотрудник ${i+1}: не заполнена фамилия`);
+            }
+            if (!emp.rate) {
+                errors.push(`Сотрудник ${i+1}: не заполнена ставка`);
+            } else if (isNaN(parseFloat(emp.rate)) || parseFloat(emp.rate) <= 0) {
+                errors.push(`Сотрудник ${i+1}: ставка должна быть положительным числом`);
+            }
+            if (!emp.startDate) {
+                errors.push(`Сотрудник ${i+1}: не указана дата начала`);
+            }
+            if (!emp.endDate) {
+                errors.push(`Сотрудник ${i+1}: не указана дата окончания`);
+            }
+            if (emp.startDate && emp.endDate && emp.startDate > emp.endDate) {
+                errors.push(`Сотрудник ${i+1}: дата начала позже даты окончания`);
+            }
+        }
+        return errors;
+    }
+
+
+    function clearAllInputs() {
+        for (let i = 0; i < EMPLOYEES_COUNT; i++) {
+            document.querySelector(`.surname[data-index="${i}"]`).value = '';
+            document.querySelector(`.rate[data-index="${i}"]`).value = '';
+            document.querySelector(`.start-date[data-index="${i}"]`).value = '';
+            document.querySelector(`.end-date[data-index="${i}"]`).value = '';
+        }
+        document.getElementById('results-block').style.display = 'none';
+        document.getElementById('error-message').style.display = 'none';
+    }
+
+    function processCalculation() {
+        const employees = getEmployeeData();
+        const errors = validateEmployees(employees);
+        const errorDiv = document.getElementById('error-message');
+        const resultsBlock = document.getElementById('results-block');
+
+        if (errors.length > 0) {
+            errorDiv.innerHTML = errors.join('<br>');
+            errorDiv.style.display = 'block';
+            resultsBlock.style.display = 'none';
+            return;
+        }
+
+        errorDiv.style.display = 'none';
+        const results = [];
+
+        for (let i = 0; i < employees.length; i++) {
+            const emp = employees[i];
+            const ratePerHour = parseFloat(emp.rate);
+            const { workDays, weekends } = countWorkDaysAndWeekends(emp.startDate, emp.endDate);
+            const totalSalary = calculateSalary(ratePerHour, workDays);
+
+            results.push({
+                surname: emp.surname,
+                rate: ratePerHour,
+                startStr: emp.startDate,
+                endStr: emp.endDate,
+                workDays: workDays,
+                weekends: weekends,
+                salary: totalSalary
+            });
+        }
+
+        displayResults(results);
+    }
+
+    function displayResults(results) {
+        const tbody = document.getElementById('result-tbody');
+        tbody.innerHTML = '';
+
+        let totalSalaryAll = 0;
+        let totalWorkDaysAll = 0;
+        let totalWeekendsAll = 0;
+
+        for (let i = 0; i < results.length; i++) {
+            const r = results[i];
+            const row = tbody.insertRow();
+            row.insertCell(0).textContent = r.surname;
+            row.insertCell(1).textContent = r.rate.toFixed(2);
+            row.insertCell(2).textContent = r.startStr;
+            row.insertCell(3).textContent = r.endStr;
+            row.insertCell(4).textContent = r.workDays;
+            row.insertCell(5).textContent = r.weekends;
+            row.insertCell(6).textContent = r.salary.toFixed(2);
+
+            totalSalaryAll += r.salary;
+            totalWorkDaysAll += r.workDays;
+            totalWeekendsAll += r.weekends;
+        }
+
+        document.getElementById('summary').innerHTML = `Итого: рабочих дней ${totalWorkDaysAll}, выходных ${totalWeekendsAll}, гонорар ${totalSalaryAll.toFixed(2)} руб.`;
+        document.getElementById('results-block').style.display = 'block';
+    }
+    // ПЕРВАЯ ЧАСТЬ ЗАДАНИЯ: минуты от начала занятия
+function calculateMinutesFromStart() {
+    const lessonStart = document.getElementById('lessonStart').value;
+    const currentTime = document.getElementById('currentTime').value;
+    const resultDiv = document.getElementById('minutesResult');
+    
+    if (!lessonStart || !currentTime) {
+        resultDiv.innerHTML = "Выберите время!";
+        return;
+    }
+    
+    const [startHour, startMin] = lessonStart.split(':').map(Number);
+    const [currentHour, currentMin] = currentTime.split(':').map(Number);
+    
+    const startTotal = startHour * 60 + startMin;
+    const currentTotal = currentHour * 60 + currentMin;
+    
+    if (currentTotal < startTotal) {
+        resultDiv.innerHTML = `Занятие еще не началось! Начало в ${lessonStart}`;
+        return;
+    }
+    
+    const minutesPassed = currentTotal - startTotal;
+    const hoursPassed = Math.floor(minutesPassed / 60);
+    const minsPassed = minutesPassed % 60;
+    
+    resultDiv.innerHTML = `От начала занятия прошло: ${minutesPassed} минут (${hoursPassed} ч ${minsPassed} мин)`;
+}
+
+
+
+    renderForms();
+</script>
+</body>
+</html>
